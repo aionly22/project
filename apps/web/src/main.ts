@@ -10,6 +10,15 @@ interface WorkflowStep {
   type: string;
   output: string;
 }
+interface WorkflowSummary {
+  id: string;
+  name: string;
+  summary: string;
+  status: string;
+  demo: boolean;
+  stepCount: number;
+  createdAt: string;
+}
 interface WorkflowDesign {
   id: string;
   name: string;
@@ -28,7 +37,7 @@ interface WorkflowDesign {
   template: `
     <div class="shell">
       <aside class="sidebar">
-        <div class="brand"><span class="brand-mark">N</span><span>NexaFlow</span></div>
+        <div class="brand"><span class="brand-mark">✦</span><span>AI Workspace</span></div>
         <div class="workspace-label">ESPACE DE TRAVAIL</div>
         <button class="nav active">▦ <span>Vue d’ensemble</span></button>
         <button class="nav">⌘ <span>Workflows</span></button>
@@ -51,7 +60,7 @@ interface WorkflowDesign {
         <section class="content">
           <div class="welcome-row">
             <div><div class="eyebrow">VOTRE ESPACE IA</div><h1>Transformez vos processus en actions.</h1><p class="subtitle">Décrivez un besoin métier. NexaFlow structure le workflow, ses étapes et ses validations.</p></div>
-            <div class="date-pill">✦ Workspace intelligent</div>
+            <div class="date-pill">✦ Espace intelligent</div>
           </div>
 
           <section class="prompt-card">
@@ -76,6 +85,17 @@ interface WorkflowDesign {
             </div>
           </section>
 
+          <section class="saved-workflows" *ngIf="savedWorkflows().length > 0">
+            <div class="section-heading"><div><h2>Workflows enregistrés</h2><p>Vos dernières conceptions sauvegardées dans PostgreSQL.</p></div><span class="saved-count">{{ savedWorkflows().length }} workflow(s)</span></div>
+            <div class="saved-list">
+              <button class="saved-workflow" *ngFor="let item of savedWorkflows()" (click)="openWorkflow(item.id)">
+                <span class="saved-icon">⌘</span>
+                <span class="saved-info"><strong>{{ item.name }}</strong><small>{{ item.stepCount }} étapes · {{ item.status }} · {{ item.demo ? 'Démo' : 'IA' }}</small></span>
+                <span class="saved-arrow">→</span>
+              </button>
+            </div>
+          </section>
+
           <div class="section-heading"><div><h2>Votre espace de pilotage</h2><p>Les indicateurs apparaîtront au fur et à mesure de vos premières automatisations.</p></div></div>
           <div class="stats">
             <article class="stat"><div class="stat-top"><span>Workflows actifs</span><span class="stat-icon violet">⌘</span></div><strong>0</strong><small>Aucun workflow publié</small></article>
@@ -92,7 +112,7 @@ interface WorkflowDesign {
             </article>
             <article class="panel activity"><div class="panel-title"><div><h3>Activité récente</h3><p>Suivez les actions de votre espace.</p></div><span class="activity-icon">◷</span></div><div class="empty-state"><div class="empty-icon">⌁</div><strong>Pas encore d’activité</strong><span>Les exécutions apparaîtront ici.</span></div></article>
           </section>
-          <footer>© 2026 NexaFlow <span>Conçu pour automatiser. Pensé pour garder le contrôle.</span></footer>
+          <footer>Prototype privé · Nom de marque provisoire <span>Conçu pour automatiser. Pensé pour garder le contrôle.</span></footer>
         </section>
       </main>
     </div>
@@ -101,15 +121,29 @@ interface WorkflowDesign {
 class AppComponent implements OnInit {
   prompt = signal('');
   workflow = signal<WorkflowDesign | null>(null);
+  savedWorkflows = signal<WorkflowSummary[]>([]);
   error = signal('');
   designing = signal(false);
   apiStatus = signal('API en vérification');
 
   constructor(private http: HttpClient) {}
   ngOnInit() {
+    this.loadWorkflows();
     this.http.get<{status: string}>('/api/health').subscribe({
       next: (res) => this.apiStatus.set(res.status === 'UP' ? 'API connectée' : 'API indisponible'),
       error: () => this.apiStatus.set('API non connectée')
+    });
+  }
+  loadWorkflows() {
+    this.http.get<WorkflowSummary[]>('/api/workflows').subscribe({
+      next: (items) => this.savedWorkflows.set(items),
+      error: () => this.savedWorkflows.set([])
+    });
+  }
+  openWorkflow(id: string) {
+    this.http.get<WorkflowDesign>(`/api/workflows/${id}`).subscribe({
+      next: (item) => this.workflow.set(item),
+      error: () => this.error.set('Impossible de charger ce workflow.')
     });
   }
   startDesign() {
@@ -121,6 +155,7 @@ class AppComponent implements OnInit {
     this.http.post<WorkflowDesign>('/api/workflows/design', { prompt }).subscribe({
       next: (result) => {
         this.workflow.set(result);
+        this.loadWorkflows();
         this.designing.set(false);
       },
       error: (err) => {
