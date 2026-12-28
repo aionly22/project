@@ -7,7 +7,12 @@ on:
     branches: [main]
 
 jobs:
-      - name: Validate Docker Compose configuration
+  compose-config:
+    name: Validate Docker Compose configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose file
         run: docker compose config --quiet
 
   backend:
