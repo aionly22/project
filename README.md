@@ -1,4 +1,6 @@
-# NexaFlow
+# AI Workflow Platform (internal codename: NexaFlow)
+
+> **Naming note:** NexaFlow is a temporary repository/service codename only. It is not the selected public product brand and must not be used for launch or marketing until naming and trademark checks are complete.
 
 NexaFlow is an AI-first business workflow platform. Describe a business process, design an agent-powered workflow, test it, and run it with human approval where needed.
 
