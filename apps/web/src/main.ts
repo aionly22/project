@@ -136,7 +136,7 @@ class AppComponent implements OnInit {
   }
   loadWorkflows() {
     this.http.get<WorkflowSummary[]>('/api/workflows').subscribe({
-      next: (items) => this.savedWorkflows.set(items),
+      next: (items) => { this.savedWorkflows.set(items); this.error.set(''); },
       error: () => {
         this.savedWorkflows.set([]);
         this.error.set('Impossible de charger les workflows. Vérifiez la connexion à l’API et à la base de données.');
