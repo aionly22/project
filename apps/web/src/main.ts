@@ -3,6 +3,24 @@ import { Component, OnInit, signal } from '@angular/core';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 
+interface WorkflowStep {
+  position: number;
+  name: string;
+  description: string;
+  type: string;
+  output: string;
+}
+interface WorkflowDesign {
+  id: string;
+  name: string;
+  summary: string;
+  status: string;
+  demo: boolean;
+  steps: WorkflowStep[];
+  assumptions: string[];
+  approvalPoints: string[];
+}
+
 @Component({
   selector: 'nx-root',
   standalone: true,
@@ -32,33 +50,47 @@ import { CommonModule } from '@angular/common';
 
         <section class="content">
           <div class="welcome-row">
-            <div><div class="eyebrow">VOTRE ESPACE IA</div><h1>Transformez vos processus en actions.</h1><p class="subtitle">Décrivez un besoin métier. NexaFlow conçoit le workflow, configure les agents et vous laisse garder le contrôle.</p></div>
-            <div class="date-pill">✦  Workspace intelligent</div>
+            <div><div class="eyebrow">VOTRE ESPACE IA</div><h1>Transformez vos processus en actions.</h1><p class="subtitle">Décrivez un besoin métier. NexaFlow structure le workflow, ses étapes et ses validations.</p></div>
+            <div class="date-pill">✦ Workspace intelligent</div>
           </div>
 
           <section class="prompt-card">
-            <div class="prompt-head"><span class="spark">✧</span><div><strong>Que souhaitez-vous automatiser ?</strong><small>Parlez simplement de votre objectif, NexaFlow structure le processus.</small></div></div>
+            <div class="prompt-head"><span class="spark">✧</span><div><strong>Que souhaitez-vous automatiser ?</strong><small>Décrivez le résultat attendu avec vos propres mots.</small></div></div>
             <textarea [value]="prompt()" (input)="prompt.set($any($event.target).value)" placeholder="Ex. : Quand je reçois une demande commerciale par e-mail, extrais les informations, qualifie le besoin et ajoute-le à mon tableau de suivi…"></textarea>
-            <div class="prompt-footer"><span>✧ L’IA proposera un workflow que vous pourrez modifier.</span><button class="primary" (click)="startDesign()" [disabled]="!prompt().trim()">Concevoir le workflow <span>→</span></button></div>
-            <p class="feedback" *ngIf="feedback()">{{ feedback() }}</p>
+            <div class="prompt-footer"><span>✧ Vous gardez le contrôle : les actions sensibles nécessitent une validation.</span><button class="primary" (click)="startDesign()" [disabled]="!prompt().trim() || designing()">{{ designing() ? 'Conception…' : 'Concevoir le workflow' }} <span>→</span></button></div>
+            <p class="feedback error" *ngIf="error()">{{ error() }}</p>
           </section>
 
-          <div class="section-heading"><div><h2>Votre espace de pilotage</h2><p>Les indicateurs apparaîtront au fur et à mesure de vos premières automatisations.</p></div><button class="secondary" (click)="showComingSoon()">＋ Nouveau workflow</button></div>
+          <section class="design-result" *ngIf="workflow() as plan">
+            <div class="result-header"><div><div class="eyebrow">PROPOSITION DE WORKFLOW</div><h2>{{ plan.name }}</h2><p>{{ plan.summary }}</p></div><span class="demo-label" *ngIf="plan.demo">MODE DÉMO</span></div>
+            <div class="demo-notice" *ngIf="plan.demo">Cette proposition est générée par le planificateur de démonstration. Elle n’utilise pas encore de modèle IA et n’exécute aucune action externe.</div>
+            <div class="workflow-steps">
+              <article class="workflow-step" *ngFor="let step of plan.steps">
+                <div class="step-index">{{ step.position }}</div>
+                <div class="step-content"><div class="step-meta">{{ step.type }}</div><strong>{{ step.name }}</strong><p>{{ step.description }}</p><small>Sortie : {{ step.output }}</small></div>
+              </article>
+            </div>
+            <div class="result-notes">
+              <div><strong>Hypothèses à confirmer</strong><ul><li *ngFor="let item of plan.assumptions">{{ item }}</li></ul></div>
+              <div><strong>Contrôle humain</strong><ul><li *ngFor="let item of plan.approvalPoints">{{ item }}</li></ul></div>
+            </div>
+          </section>
 
+          <div class="section-heading"><div><h2>Votre espace de pilotage</h2><p>Les indicateurs apparaîtront au fur et à mesure de vos premières automatisations.</p></div></div>
           <div class="stats">
             <article class="stat"><div class="stat-top"><span>Workflows actifs</span><span class="stat-icon violet">⌘</span></div><strong>0</strong><small>Aucun workflow publié</small></article>
             <article class="stat"><div class="stat-top"><span>Agents IA</span><span class="stat-icon blue">✧</span></div><strong>0</strong><small>Prêts à travailler</small></article>
-            <article class="stat"><div class="stat-top"><span>Exécutions</span><span class="stat-icon green">↗</span></div><strong>0</strong><small>En attente de votre premier lancement</small></article>
+            <article class="stat"><div class="stat-top"><span>Exécutions</span><span class="stat-icon green">↗</span></div><strong>0</strong><small>En attente du premier lancement</small></article>
             <article class="stat"><div class="stat-top"><span>Temps économisé</span><span class="stat-icon orange">◷</span></div><strong>—</strong><small>Calculé après les premières exécutions</small></article>
           </div>
 
           <section class="bottom-grid">
-            <article class="panel getting-started"><div class="panel-title"><div><h3>Commencer avec NexaFlow</h3><p>Votre première automatisation en quelques étapes.</p></div><span class="step-count">0 / 3</span></div>
-              <div class="step"><span class="step-number">1</span><div><strong>Décrivez un processus métier</strong><small>Expliquez le résultat attendu dans le champ de conception.</small></div><span class="step-arrow">→</span></div>
-              <div class="step"><span class="step-number">2</span><div><strong>Validez le workflow proposé</strong><small>Examinez les agents, les étapes et les autorisations.</small></div><span class="step-arrow">→</span></div>
-              <div class="step"><span class="step-number">3</span><div><strong>Testez avant de publier</strong><small>Simulez les actions avant toute exécution réelle.</small></div><span class="step-arrow">→</span></div>
+            <article class="panel getting-started"><div class="panel-title"><div><h3>Construire votre première automatisation</h3><p>De la description à l’exécution contrôlée.</p></div><span class="step-count">0 / 3</span></div>
+              <div class="step"><span class="step-number">1</span><div><strong>Décrire le processus</strong><small>Expliquez le résultat métier attendu.</small></div></div>
+              <div class="step"><span class="step-number">2</span><div><strong>Valider les étapes</strong><small>Vérifiez les agents, règles et autorisations.</small></div></div>
+              <div class="step"><span class="step-number">3</span><div><strong>Tester avant publication</strong><small>Simulez avant toute action réelle.</small></div></div>
             </article>
-            <article class="panel activity"><div class="panel-title"><div><h3>Activité récente</h3><p>Suivez les actions de votre espace.</p></div><span class="activity-icon">◷</span></div><div class="empty-state"><div class="empty-icon">⌁</div><strong>Pas encore d’activité</strong><span>Vos workflows et leurs exécutions apparaîtront ici.</span></div></article>
+            <article class="panel activity"><div class="panel-title"><div><h3>Activité récente</h3><p>Suivez les actions de votre espace.</p></div><span class="activity-icon">◷</span></div><div class="empty-state"><div class="empty-icon">⌁</div><strong>Pas encore d’activité</strong><span>Les exécutions apparaîtront ici.</span></div></article>
           </section>
           <footer>© 2026 NexaFlow <span>Conçu pour automatiser. Pensé pour garder le contrôle.</span></footer>
         </section>
@@ -68,7 +100,9 @@ import { CommonModule } from '@angular/common';
 })
 class AppComponent implements OnInit {
   prompt = signal('');
-  feedback = signal('');
+  workflow = signal<WorkflowDesign | null>(null);
+  error = signal('');
+  designing = signal(false);
   apiStatus = signal('API en vérification');
 
   constructor(private http: HttpClient) {}
@@ -79,10 +113,21 @@ class AppComponent implements OnInit {
     });
   }
   startDesign() {
-    this.feedback.set('Votre demande est prête. Le moteur de conception IA sera connecté dans la prochaine étape.');
-  }
-  showComingSoon() {
-    this.feedback.set('La création guidée de workflow arrive dans la prochaine étape du MVP.');
+    const prompt = this.prompt().trim();
+    if (!prompt || this.designing()) return;
+    this.designing.set(true);
+    this.error.set('');
+    this.workflow.set(null);
+    this.http.post<WorkflowDesign>('/api/workflows/design', { prompt }).subscribe({
+      next: (result) => {
+        this.workflow.set(result);
+        this.designing.set(false);
+      },
+      error: (err) => {
+        this.error.set(err?.error?.detail || err?.error?.message || 'Impossible de concevoir le workflow. Vérifiez que l’API est démarrée.');
+        this.designing.set(false);
+      }
+    });
   }
 }
 
