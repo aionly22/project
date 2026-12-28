@@ -59,7 +59,7 @@ interface WorkflowDesign {
 
         <section class="content">
           <div class="welcome-row">
-            <div><div class="eyebrow">VOTRE ESPACE IA</div><h1>Transformez vos processus en actions.</h1><p class="subtitle">Décrivez un besoin métier. NexaFlow structure le workflow, ses étapes et ses validations.</p></div>
+            <div><div class="eyebrow">VOTRE ESPACE IA</div><h1>Transformez vos processus en actions.</h1><p class="subtitle">Décrivez un besoin métier. L’espace IA structure le processus, ses étapes et ses validations.</p></div>
             <div class="date-pill">✦ Espace intelligent</div>
           </div>
 
@@ -137,7 +137,10 @@ class AppComponent implements OnInit {
   loadWorkflows() {
     this.http.get<WorkflowSummary[]>('/api/workflows').subscribe({
       next: (items) => this.savedWorkflows.set(items),
-      error: () => this.savedWorkflows.set([])
+      error: () => {
+        this.savedWorkflows.set([]);
+        this.error.set('Impossible de charger les workflows. Vérifiez la connexion à l’API et à la base de données.');
+      }
     });
   }
   openWorkflow(id: string) {
